@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<title>帳 -tsuzuri- | 家計簿</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #F7F3EB;
+    --paper-deep: #EFE9DA;
+    --ink: #1D2B4F;
+    --ink-soft: #4A5578;
+    --hanko: #B23A2F;
+    --hanko-soft: #E7C9C4;
+    --sage: #5C7A5C;
+    --sage-soft: #D9E3D6;
+    --gold: #C9A227;
+    --line: #D8D2C4;
+    --card: #FFFDF8;
+    --shadow: 0 2px 10px rgba(29,43,79,0.08);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color: transparent;}
+  html,body{margin:0; padding:0; background:var(--paper); color:var(--ink);}
+  body{
+    font-family:"Noto Sans JP", sans-serif;
+    display:flex; justify-content:center;
+    min-height:100vh;
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(201,162,39,0.06), transparent 40%),
+      radial-gradient(circle at 90% 80%, rgba(92,122,92,0.06), transparent 40%);
+  }
+  .app{
+    width:100%; max-width:460px;
+    min-height:100vh;
+    background:var(--paper);
+    position:relative;
+    display:flex; flex-direction:column;
+    border-left:1px solid var(--line);
+    border-right:1px solid var(--line);
+    box-shadow: 0 0 40px rgba(29,43,79,0.08);
+    padding-bottom: 84px;
+  }
+  /* 綴じ目風の左端ライン */
+  .app::before{
+    content:"";
+    position:absolute; left:0; top:0; bottom:0; width:14px;
+    background: repeating-linear-gradient(
+      to bottom, var(--ink) 0 3px, transparent 3px 14px
+    );
+    opacity:0.12;
+  }
+
+  header.top{
+    padding:28px 24px 18px 34px;
+    display:flex; align-items:baseline; justify-content:space-between;
+  }
+  header.top .brand{
+    font-family:"Shippori Mincho", serif;
+    font-weight:800;
+    font-size:26px;
+    letter-spacing:0.06em;
+    color:var(--ink);
+  }
+  header.top .brand small{
+    display:block;
+    font-family:"Noto Sans JP", sans-serif;
+    font-weight:500;
+    font-size:11px;
+    letter-spacing:0.14em;
+    color:var(--ink-soft);
+    margin-top:2px;
+  }
+  header.top .month-nav{
+    display:flex; align-items:center; gap:10px;
+    font-family:"JetBrains Mono", monospace;
+    font-size:14px; color:var(--ink-soft);
+  }
+  header.top .month-nav button{
+    border:none; background:none; color:var(--ink-soft);
+    font-size:16px; cursor:pointer; padding:4px 6px;
+  }
+
+  /* サマリーカード */
+  .summary-card{
+    margin:0 24px 18px 34px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:14px;
+    box-shadow:var(--shadow);
+    padding:20px 20px 16px;
+    position:relative;
+    overflow:hidden;
+  }
+  .summary-card .row{
+    display:flex; justify-content:space-between; align-items:center;
+    margin-bottom:10px;
+  }
+  .summary-card .row:last-child{margin-bottom:0;}
+  .summary-card .label{
+    font-size:12px; color:var(--ink-soft); letter-spacing:0.06em;
+  }
+  .summary-card .value{
+    font-family:"JetBrains Mono", monospace; font-weight:700; font-size:15px;
+  }
+  .summary-card .value.income{color:var(--sage);}
+  .summary-card .value.expense{color:var(--hanko);}
+  .summary-card .divider{height:1px; background:var(--line); margin:12px 0;}
+  .summary-card .balance-row .label{font-size:13px; font-weight:600; color:var(--ink);}
+  .summary-card .balance-row .value{font-size:22px; color:var(--ink);}
+
+  .hanko-stamp{
+    position:absolute; top:16px; right:-10px;
+    width:64px; height:64px;
+    transform:rotate(-12deg);
+    opacity:0; pointer-events:none;
+    transition:opacity .25s ease, transform .35s cubic-bezier(.2,1.6,.4,1);
+  }
+  .hanko-stamp.show{
+    opacity:0.9; transform:rotate(-12deg) scale(1);
+    animation:stamp-in .4s cubic-bezier(.2,1.6,.4,1);
+  }
+  @keyframes stamp-in{
+    0%{transform:rotate(-12deg) scale(2.4); opacity:0;}
+    60%{opacity:0.95;}
+    100%{transform:rotate(-12deg) scale(1); opacity:0.9;}
+  }
+
+  /* タブコンテンツ */
+  main{flex:1; padding:0 24px 12px 34px;}
+  .section-title{
+    font-family:"Shippori Mincho", serif;
+    font-size:16px; font-weight:700; color:var(--ink);
+    margin:22px 0 12px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .section-title::before{
+    content:""; width:4px; height:16px; background:var(--gold); border-radius:2px;
+    display:inline-block;
+  }
+
+  /* 入力フォーム */
+  .form-card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:18px; box-shadow:var(--shadow);
+  }
+  .seg{
+    display:flex; background:var(--paper-deep); border-radius:10px; padding:4px; margin-bottom:14px;
+  }
+  .seg button{
+    flex:1; border:none; background:none; padding:10px 0; font-size:14px;
+    font-weight:600; color:var(--ink-soft); border-radius:8px; cursor:pointer;
+    font-family:"Noto Sans JP", sans-serif;
+    transition:background .15s, color .15s;
+  }
+  .seg button.active-income{background:var(--sage); color:#fff;}
+  .seg button.active-expense{background:var(--hanko); color:#fff;}
+
+  .field{margin-bottom:14px;}
+  .field label{
+    display:block; font-size:11px; color:var(--ink-soft); margin-bottom:6px; letter-spacing:0.05em;
+  }
+  .field input, .field select{
+    width:100%; padding:12px 12px; border:1px solid var(--line); border-radius:9px;
+    background:#fff; font-size:15px; font-family:"Noto Sans JP", sans-serif; color:var(--ink);
+  }
+  .field input:focus, .field select:focus{outline:2px solid var(--gold); outline-offset:1px;}
+  .field.amount input{
+    font-family:"JetBrains Mono", monospace; font-size:20px; font-weight:700;
+  }
+  .cat-grid{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:8px;
+  }
+  .cat-chip{
+    padding:9px 4px; border-radius:9px; border:1px solid var(--line); background:#fff;
+    font-size:11px; text-align:center; color:var(--ink-soft); cursor:pointer;
+    font-family:"Noto Sans JP", sans-serif;
+  }
+  .cat-chip.selected{background:var(--ink); color:#fff; border-color:var(--ink);}
+
+  .save-btn{
+    width:100%; padding:14px; border:none; border-radius:10px; margin-top:6px;
+    background:var(--ink); color:#fff; font-size:15px; font-weight:700; cursor:pointer;
+    font-family:"Shippori Mincho", serif; letter-spacing:0.08em;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .save-btn:active{transform:scale(0.98);}
+
+  /* 履歴リスト */
+  .txn-item{
+    display:flex; align-items:center; gap:12px;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; margin-bottom:9px; box-shadow:var(--shadow);
+  }
+  .txn-icon{
+    width:38px; height:38px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px;
+  }
+  .txn-icon.income{background:var(--sage-soft); color:var(--sage);}
+  .txn-icon.expense{background:var(--hanko-soft); color:var(--hanko);}
+  .txn-mid{flex:1; min-width:0;}
+  .txn-mid .item-name{font-size:14px; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .txn-mid .item-meta{font-size:11px; color:var(--ink-soft); margin-top:2px;}
+  .txn-amt{font-family:"JetBrains Mono", monospace; font-weight:700; font-size:14px; flex-shrink:0;}
+  .txn-amt.income{color:var(--sage);}
+  .txn-amt.expense{color:var(--hanko);}
+  .txn-del{
+    background:none; border:none; color:var(--line); font-size:16px; cursor:pointer; padding:4px;
+  }
+  .empty-state{
+    text-align:center; padding:50px 20px; color:var(--ink-soft);
+  }
+  .empty-state .em-icon{font-size:34px; margin-bottom:10px; opacity:0.5;}
+  .empty-state p{font-size:13px; line-height:1.7;}
+
+  /* 集計タブ */
+  .chart-card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:20px; box-shadow:var(--shadow); margin-bottom:16px;
+  }
+  .chart-card .ct-title{font-size:13px; font-weight:700; color:var(--ink); margin-bottom:14px;}
+  .donut-wrap{display:flex; align-items:center; gap:18px;}
+  .legend{flex:1; display:flex; flex-direction:column; gap:7px;}
+  .legend .lg-row{display:flex; align-items:center; gap:8px; font-size:12px;}
+  .legend .dot{width:9px; height:9px; border-radius:50%; flex-shrink:0;}
+  .legend .lg-name{flex:1; color:var(--ink-soft);}
+  .legend .lg-val{font-family:"JetBrains Mono", monospace; font-weight:600; color:var(--ink);}
+
+  .bar-row{margin-bottom:12px;}
+  .bar-row .br-top{display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px;}
+  .bar-row .br-top .nm{color:var(--ink-soft);}
+  .bar-row .br-top .amt{font-family:"JetBrains Mono", monospace; font-weight:600; color:var(--ink);}
+  .bar-track{height:8px; background:var(--paper-deep); border-radius:5px; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:5px; background:var(--gold);}
+
+  /* カレンダー */
+  .cal-card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:16px; box-shadow:var(--shadow); margin-bottom:16px;
+  }
+  .cal-total-row{
+    display:flex; justify-content:space-around; margin-bottom:16px;
+    padding-bottom:14px; border-bottom:1px solid var(--line);
+  }
+  .cal-total-row .ct-item{text-align:center;}
+  .cal-total-row .ct-item .lbl{font-size:11px; color:var(--ink-soft); margin-bottom:4px;}
+  .cal-total-row .ct-item .val{font-family:"JetBrains Mono", monospace; font-weight:700; font-size:14px;}
+  .cal-total-row .ct-item .val.income{color:var(--sage);}
+  .cal-total-row .ct-item .val.expense{color:var(--hanko);}
+  .cal-total-row .ct-item .val.balance{color:var(--ink); font-size:16px;}
+
+  .cal-weekdays{
+    display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-bottom:6px;
+  }
+  .cal-weekdays span{
+    text-align:center; font-size:10px; color:var(--ink-soft); font-weight:600;
+  }
+  .cal-weekdays span.sun{color:var(--hanko);}
+  .cal-weekdays span.sat{color:var(--ink-soft);}
+
+  .cal-grid{
+    display:grid; grid-template-columns:repeat(7,1fr); gap:4px;
+  }
+  .cal-cell{
+    aspect-ratio:1; border-radius:8px; background:var(--paper-deep);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    padding:2px; position:relative; cursor:default;
+  }
+  .cal-cell.empty{background:none;}
+  .cal-cell.today{outline:2px solid var(--gold); outline-offset:-2px;}
+  .cal-cell .d-num{font-size:10px; color:var(--ink-soft); font-weight:600;}
+  .cal-cell .d-amt{
+    font-family:"JetBrains Mono", monospace; font-size:8.5px; font-weight:700;
+    margin-top:1px; line-height:1.1; text-align:center;
+  }
+  .cal-cell.has-plus .d-amt{color:var(--sage);}
+  .cal-cell.has-minus .d-amt{color:var(--hanko);}
+  .cal-cell.has-both{background:var(--paper);}
+  .cal-legend{
+    display:flex; justify-content:center; gap:16px; margin-top:14px; font-size:10px; color:var(--ink-soft);
+  }
+  .cal-legend span{display:flex; align-items:center; gap:5px;}
+  .cal-legend .dot{width:7px; height:7px; border-radius:50%;}
+
+  /* 下部タブ */
+  nav.tabbar{
+    position:fixed; bottom:0; left:50%; transform:translateX(-50%);
+    width:100%; max-width:460px;
+    background:var(--card); border-top:1px solid var(--line);
+    display:flex; padding:8px 10px calc(10px + env(safe-area-inset-bottom));
+    box-shadow:0 -2px 12px rgba(29,43,79,0.06);
+  }
+  nav.tabbar button{
+    flex:1; background:none; border:none; padding:8px 0 4px;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    color:var(--ink-soft); cursor:pointer; font-family:"Noto Sans JP", sans-serif;
+    min-width:0;
+  }
+  nav.tabbar button .ic{font-size:18px;}
+  nav.tabbar button .tx{font-size:9px; font-weight:600; letter-spacing:0.01em; white-space:nowrap;}
+  nav.tabbar button.active{color:var(--ink);}
+  nav.tabbar button.active .ic{color:var(--gold);}
+
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block; animation:fadein .25s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);}}
+
+  .data-note{
+    margin:18px 24px 0 34px; padding:12px 14px; background:var(--paper-deep);
+    border-radius:10px; font-size:11px; color:var(--ink-soft); line-height:1.7;
+  }
+
+  ::-webkit-scrollbar{width:0px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">帳<small>TSUZURI — 家計簿</small></div>
+    <div class="month-nav">
+      <button id="prevMonth">‹</button>
+      <span id="monthLabel">2026年8月</span>
+      <button id="nextMonth">›</button>
+    </div>
+  </header>
+
+  <div class="summary-card">
+    <div class="hanko-stamp" id="hankoStamp">
+      <svg viewBox="0 0 100 100" width="64" height="64">
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#B23A2F" stroke-width="5"/>
+        <text x="50" y="58" text-anchor="middle" font-size="30" fill="#B23A2F" font-family="'Shippori Mincho', serif" font-weight="800">済</text>
+      </svg>
+    </div>
+    <div class="row">
+      <span class="label">収入</span>
+      <span class="value income" id="sumIncome">¥0</span>
+    </div>
+    <div class="row">
+      <span class="label">支出</span>
+      <span class="value expense" id="sumExpense">¥0</span>
+    </div>
+    <div class="divider"></div>
+    <div class="row balance-row">
+      <span class="label">収支</span>
+      <span class="value" id="sumBalance">¥0</span>
+    </div>
+  </div>
+
+  <main>
+    <!-- 入力タブ -->
+    <section class="tab-panel active" id="panel-input">
+      <div class="section-title">記入する</div>
+      <div class="form-card">
+        <div class="seg">
+          <button type="button" id="btnExpense" class="active-expense">支出</button>
+          <button type="button" id="btnIncome">収入</button>
+        </div>
+
+        <div class="field amount">
+          <label>金額</label>
+          <input type="number" inputmode="numeric" id="inpAmount" placeholder="0" min="0">
+        </div>
+
+        <div class="field">
+          <label>カテゴリ</label>
+          <div class="cat-grid" id="catGrid"></div>
+        </div>
+
+        <div class="field">
+          <label>内容</label>
+          <input type="text" id="inpItem" placeholder="例）スーパーで食材" maxlength="30">
+        </div>
+
+        <div class="field">
+          <label>日付</label>
+          <input type="date" id="inpDate">
+        </div>
+
+        <button class="save-btn" id="btnSave">記帳する</button>
+      </div>
+    </section>
+
+    <!-- 履歴タブ -->
+    <section class="tab-panel" id="panel-history">
+      <div class="section-title">今月の記録</div>
+      <div id="txnList"></div>
+    </section>
+
+    <!-- カレンダータブ -->
+    <section class="tab-panel" id="panel-calendar">
+      <div class="section-title">月間カレンダー</div>
+      <div class="cal-card">
+        <div class="cal-total-row">
+          <div class="ct-item">
+            <div class="lbl">収入合計</div>
+            <div class="val income" id="calIncome">¥0</div>
+          </div>
+          <div class="ct-item">
+            <div class="lbl">支出合計</div>
+            <div class="val expense" id="calExpense">¥0</div>
+          </div>
+          <div class="ct-item">
+            <div class="lbl">収支総額</div>
+            <div class="val balance" id="calBalance">¥0</div>
+          </div>
+        </div>
+        <div class="cal-weekdays">
+          <span class="sun">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="sat">土</span>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-legend">
+          <span><span class="dot" style="background:var(--sage)"></span>収入あり</span>
+          <span><span class="dot" style="background:var(--hanko)"></span>支出あり</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 集計タブ -->
+    <section class="tab-panel" id="panel-summary">
+      <div class="section-title">支出の内訳</div>
+      <div class="chart-card">
+        <div class="donut-wrap">
+          <svg id="donutChart" width="120" height="120" viewBox="0 0 120 120"></svg>
+          <div class="legend" id="donutLegend"></div>
+        </div>
+      </div>
+
+      <div class="section-title">カテゴリ別ランキング</div>
+      <div class="chart-card" id="barList"></div>
+    </section>
+  </main>
+
+  <div class="data-note">
+    データはこの端末のブラウザ内に保存されます。アプリを削除したり別の端末で開くとデータは引き継がれません。
+  </div>
+
+  <nav class="tabbar">
+    <button class="tab-btn active" data-tab="input">
+      <span class="ic">✎</span><span class="tx">入力</span>
+    </button>
+    <button class="tab-btn" data-tab="history">
+      <span class="ic">☰</span><span class="tx">履歴</span>
+    </button>
+    <button class="tab-btn" data-tab="calendar">
+      <span class="ic">▦</span><span class="tx">カレンダー</span>
+    </button>
+    <button class="tab-btn" data-tab="summary">
+      <span class="ic">◔</span><span class="tx">集計</span>
+    </button>
+  </nav>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var CATS_EXPENSE = ["食費","住居費","水道光熱費","通信費","交通費","日用品","交際費","趣味・娯楽","美容・衣服","医療費","保険","教育費","貯金・投資","特別費","その他"];
+  var CATS_INCOME = ["給与","副業","お小遣い","その他収入"];
+  var CAT_COLORS = ["#B23A2F","#C9A227","#5C7A5C","#4A5578","#8C6A4E","#A85B7A","#3F7A6E","#7A5C3E","#6E5CA8","#B27A3A","#5C8AA8","#8C3F5C","#5C7A3E","#A83F3F","#7A7A5C"];
+
+  var state = {
+    txns: [],
+    mode: "expense",
+    category: null,
+    currentMonth: new Date(2026, 7, 1) // 2026年8月
+  };
+
+  // ---- ローカルストレージ（安全にフォールバック） ----
+  var storageAvailable = true;
+  function loadData(){
+    try{
+      var raw = localStorage.getItem("tsuzuri_txns");
+      if(raw) state.txns = JSON.parse(raw);
+    }catch(e){ storageAvailable = false; }
+  }
+  function saveData(){
+    try{
+      localStorage.setItem("tsuzuri_txns", JSON.stringify(state.txns));
+    }catch(e){ storageAvailable = false; }
+  }
+
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  // ---- 初期化 ----
+  function init(){
+    loadData();
+    if(state.txns.length === 0){
+      // サンプルデータ
+      state.txns = [
+        {id:uid(), type:"income", category:"給与", item:"8月分給与", amount:280000, date:"2026-08-01"},
+        {id:uid(), type:"expense", category:"食費", item:"スーパー買い物", amount:4500, date:"2026-08-02"},
+        {id:uid(), type:"expense", category:"住居費", item:"家賃", amount:68000, date:"2026-08-05"},
+        {id:uid(), type:"expense", category:"通信費", item:"スマホ代", amount:5200, date:"2026-08-06"},
+        {id:uid(), type:"expense", category:"趣味・娯楽", item:"映画", amount:1800, date:"2026-08-10"}
+      ];
+      saveData();
+    }
+    var todayField = document.getElementById("inpDate");
+    todayField.value = "2026-08-27";
+
+    renderCategoryGrid();
+    bindEvents();
+    renderAll();
+  }
+
+  function renderCategoryGrid(){
+    var grid = document.getElementById("catGrid");
+    var list = state.mode === "income" ? CATS_INCOME : CATS_EXPENSE;
+    grid.innerHTML = "";
+    state.category = list[0];
+    list.forEach(function(cat){
+      var chip = document.createElement("div");
+      chip.className = "cat-chip" + (cat === state.category ? " selected" : "");
+      chip.textContent = cat;
+      chip.addEventListener("click", function(){
+        state.category = cat;
+        Array.prototype.forEach.call(grid.children, function(c){ c.classList.remove("selected"); });
+        chip.classList.add("selected");
+      });
+      grid.appendChild(chip);
+    });
+  }
+
+  function bindEvents(){
+    document.getElementById("btnExpense").addEventListener("click", function(){
+      state.mode = "expense";
+      this.classList.add("active-expense"); this.classList.remove("active-income");
+      document.getElementById("btnIncome").classList.remove("active-income");
+      renderCategoryGrid();
+    });
+    document.getElementById("btnIncome").addEventListener("click", function(){
+      state.mode = "income";
+      this.classList.add("active-income"); this.classList.remove("active-expense");
+      document.getElementById("btnExpense").classList.remove("active-expense");
+      renderCategoryGrid();
+    });
+
+    document.getElementById("btnSave").addEventListener("click", onSave);
+
+    document.querySelectorAll(".tab-btn").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        document.querySelectorAll(".tab-btn").forEach(function(b){ b.classList.remove("active"); });
+        document.querySelectorAll(".tab-panel").forEach(function(p){ p.classList.remove("active"); });
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    document.getElementById("prevMonth").addEventListener("click", function(){
+      state.currentMonth.setMonth(state.currentMonth.getMonth() - 1);
+      renderAll();
+    });
+    document.getElementById("nextMonth").addEventListener("click", function(){
+      state.currentMonth.setMonth(state.currentMonth.getMonth() + 1);
+      renderAll();
+    });
+  }
+
+  function onSave(){
+    var amount = parseInt(document.getElementById("inpAmount").value, 10);
+    var item = document.getElementById("inpItem").value.trim();
+    var date = document.getElementById("inpDate").value;
+
+    if(!amount || amount <= 0){ shake("inpAmount"); return; }
+    if(!date){ shake("inpDate"); return; }
+
+    state.txns.unshift({
+      id: uid(),
+      type: state.mode,
+      category: state.category,
+      item: item || state.category,
+      amount: amount,
+      date: date
+    });
+    saveData();
+
+    document.getElementById("inpAmount").value = "";
+    document.getElementById("inpItem").value = "";
+
+    var stamp = document.getElementById("hankoStamp");
+    stamp.classList.remove("show");
+    void stamp.offsetWidth;
+    stamp.classList.add("show");
+    setTimeout(function(){ stamp.classList.remove("show"); }, 1400);
+
+    renderAll();
+  }
+
+  function shake(id){
+    var el = document.getElementById(id);
+    el.style.borderColor = "#B23A2F";
+    setTimeout(function(){ el.style.borderColor = ""; }, 900);
+  }
+
+  function monthTxns(){
+    var y = state.currentMonth.getFullYear(), m = state.currentMonth.getMonth();
+    return state.txns.filter(function(t){
+      var d = new Date(t.date + "T00:00:00");
+      return d.getFullYear() === y && d.getMonth() === m;
+    });
+  }
+
+  function yen(n){ return "¥" + n.toLocaleString("ja-JP"); }
+
+  function renderAll(){
+    document.getElementById("monthLabel").textContent =
+      state.currentMonth.getFullYear() + "年" + (state.currentMonth.getMonth()+1) + "月";
+
+    var txns = monthTxns();
+    var income = txns.filter(function(t){return t.type==="income";}).reduce(function(a,t){return a+t.amount;},0);
+    var expense = txns.filter(function(t){return t.type==="expense";}).reduce(function(a,t){return a+t.amount;},0);
+
+    document.getElementById("sumIncome").textContent = yen(income);
+    document.getElementById("sumExpense").textContent = yen(expense);
+    document.getElementById("sumBalance").textContent = yen(income - expense);
+
+    renderHistory(txns);
+    renderSummary(txns);
+    renderCalendar(txns, income, expense);
+  }
+
+  function renderCalendar(txns, income, expense){
+    document.getElementById("calIncome").textContent = yen(income);
+    document.getElementById("calExpense").textContent = yen(expense);
+    document.getElementById("calBalance").textContent = yen(income - expense);
+
+    var byDay = {};
+    txns.forEach(function(t){
+      var day = parseInt(t.date.split("-")[2], 10);
+      if(!byDay[day]) byDay[day] = {income:0, expense:0};
+      byDay[day][t.type] += t.amount;
+    });
+
+    var y = state.currentMonth.getFullYear(), m = state.currentMonth.getMonth();
+    var firstDow = new Date(y, m, 1).getDay();
+    var daysInMonth = new Date(y, m+1, 0).getDate();
+
+    var today = new Date(2026, 7, 27); // アプリ内の「今日」基準日
+    var isCurrentRealMonth = (today.getFullYear() === y && today.getMonth() === m);
+
+    var grid = document.getElementById("calGrid");
+    grid.innerHTML = "";
+
+    for(var i=0; i<firstDow; i++){
+      var blank = document.createElement("div");
+      blank.className = "cal-cell empty";
+      grid.appendChild(blank);
+    }
+
+    for(var d=1; d<=daysInMonth; d++){
+      var cell = document.createElement("div");
+      var info = byDay[d];
+      var cls = "cal-cell";
+      if(isCurrentRealMonth && d === today.getDate()) cls += " today";
+
+      var amtHtml = "";
+      if(info){
+        var hasIncome = info.income > 0, hasExpense = info.expense > 0;
+        if(hasIncome && hasExpense) cls += " has-both";
+        else if(hasIncome) cls += " has-plus";
+        else if(hasExpense) cls += " has-minus";
+
+        var parts = [];
+        if(hasIncome) parts.push('<div style="color:var(--sage)">+' + fmtShort(info.income) + '</div>');
+        if(hasExpense) parts.push('<div style="color:var(--hanko)">-' + fmtShort(info.expense) + '</div>');
+        amtHtml = '<div class="d-amt">' + parts.join("") + '</div>';
+      }
+
+      cell.className = cls;
+      cell.innerHTML = '<span class="d-num">' + d + '</span>' + amtHtml;
+      grid.appendChild(cell);
+    }
+  }
+
+  function fmtShort(n){
+    if(n >= 10000) return Math.round(n/1000) + "k";
+    return n.toLocaleString("ja-JP");
+  }
+
+  function renderHistory(txns){
+    var list = document.getElementById("txnList");
+    list.innerHTML = "";
+    if(txns.length === 0){
+      list.innerHTML = '<div class="empty-state"><div class="em-icon">帳</div><p>この月の記録はまだありません。<br>「入力」タブから記帳してみましょう。</p></div>';
+      return;
+    }
+    var sorted = txns.slice().sort(function(a,b){ return b.date.localeCompare(a.date); });
+    sorted.forEach(function(t){
+      var row = document.createElement("div");
+      row.className = "txn-item";
+      var d = new Date(t.date + "T00:00:00");
+      var dateStr = (d.getMonth()+1) + "/" + d.getDate();
+      row.innerHTML =
+        '<div class="txn-icon ' + t.type + '">' + (t.type === "income" ? "＋" : "－") + '</div>' +
+        '<div class="txn-mid">' +
+          '<div class="item-name">' + escapeHtml(t.item) + '</div>' +
+          '<div class="item-meta">' + dateStr + ' ・ ' + escapeHtml(t.category) + '</div>' +
+        '</div>' +
+        '<div class="txn-amt ' + t.type + '">' + (t.type==="income" ? "+" : "-") + t.amount.toLocaleString("ja-JP") + '</div>' +
+        '<button class="txn-del" data-id="' + t.id + '">×</button>';
+      list.appendChild(row);
+    });
+    list.querySelectorAll(".txn-del").forEach(function(btn){
+      btn.addEventListener("click", function(){
+        var id = btn.dataset.id;
+        state.txns = state.txns.filter(function(t){ return t.id !== id; });
+        saveData();
+        renderAll();
+      });
+    });
+  }
+
+  function escapeHtml(s){
+    var div = document.createElement("div");
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  function renderSummary(txns){
+    var expenses = txns.filter(function(t){ return t.type === "expense"; });
+    var byCat = {};
+    expenses.forEach(function(t){
+      byCat[t.category] = (byCat[t.category]||0) + t.amount;
+    });
+    var entries = Object.keys(byCat).map(function(k,i){ return {name:k, val:byCat[k]}; });
+    entries.sort(function(a,b){ return b.val - a.val; });
+    var total = entries.reduce(function(a,e){ return a+e.val; }, 0);
+
+    // ドーナツチャート
+    var svg = document.getElementById("donutChart");
+    var legend = document.getElementById("donutLegend");
+    svg.innerHTML = "";
+    legend.innerHTML = "";
+
+    if(total === 0){
+      svg.innerHTML = '<circle cx="60" cy="60" r="46" fill="none" stroke="#D8D2C4" stroke-width="16"/>';
+      legend.innerHTML = '<div class="lg-row"><span class="lg-name">データがありません</span></div>';
+    } else {
+      var cx=60, cy=60, r=46, circumference = 2*Math.PI*r;
+      var offset = 0;
+      entries.forEach(function(e, i){
+        var frac = e.val / total;
+        var dash = frac * circumference;
+        var circle = document.createElementNS("http://www.w3.org/2000/svg","circle");
+        circle.setAttribute("cx", cx); circle.setAttribute("cy", cy); circle.setAttribute("r", r);
+        circle.setAttribute("fill", "none");
+        circle.setAttribute("stroke", CAT_COLORS[i % CAT_COLORS.length]);
+        circle.setAttribute("stroke-width", "16");
+        circle.setAttribute("stroke-dasharray", dash + " " + (circumference - dash));
+        circle.setAttribute("stroke-dashoffset", -offset);
+        circle.setAttribute("transform", "rotate(-90 " + cx + " " + cy + ")");
+        svg.appendChild(circle);
+        offset += dash;
+      });
+      var centerText = document.createElementNS("http://www.w3.org/2000/svg","text");
+      centerText.setAttribute("x", cx); centerText.setAttribute("y", cy+5);
+      centerText.setAttribute("text-anchor", "middle");
+      centerText.setAttribute("font-size", "13");
+      centerText.setAttribute("font-family", "JetBrains Mono, monospace");
+      centerText.setAttribute("font-weight", "700");
+      centerText.setAttribute("fill", "#1D2B4F");
+      centerText.textContent = total >= 10000 ? Math.round(total/1000)+"k" : total;
+      svg.appendChild(centerText);
+
+      entries.slice(0,6).forEach(function(e, i){
+        var row = document.createElement("div");
+        row.className = "lg-row";
+        row.innerHTML =
+          '<span class="dot" style="background:' + CAT_COLORS[i % CAT_COLORS.length] + '"></span>' +
+          '<span class="lg-name">' + escapeHtml(e.name) + '</span>' +
+          '<span class="lg-val">' + Math.round(e.val/total*100) + '%</span>';
+        legend.appendChild(row);
+      });
+    }
+
+    // バーランキング
+    var barList = document.getElementById("barList");
+    barList.innerHTML = "";
+    if(entries.length === 0){
+      barList.innerHTML = '<div class="empty-state"><div class="em-icon">◔</div><p>支出データがありません</p></div>';
+    } else {
+      var maxVal = entries[0].val;
+      entries.forEach(function(e, i){
+        var row = document.createElement("div");
+        row.className = "bar-row";
+        var pct = Math.round(e.val / maxVal * 100);
+        row.innerHTML =
+          '<div class="br-top"><span class="nm">' + escapeHtml(e.name) + '</span><span class="amt">' + yen(e.val) + '</span></div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%; background:' + CAT_COLORS[i % CAT_COLORS.length] + '"></div></div>';
+        barList.appendChild(row);
+      });
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
